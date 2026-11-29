@@ -34,15 +34,33 @@ public class MomAI : MonoBehaviour
     [SerializeField]
     private float eyeHeight = 1.6f; //KEEP INSIDE HER COLLIDER OR THE SIGHT RAY HITS HERSELF
     [SerializeField]
-    private float spotGraceTime = 0.4f; //how long she has to see the tablet before its confiscated, time to slam it down
+    private float spotGraceTime = 0.4f; //how long she has to see the tablet before she notices, time to slam it down
+    [SerializeField]
+    private float chaseWarning = 1.6f; //she freezes and gasps this long before running, MAKE SURE THIS IS LONGER THAN THE TODDLERS LOOK AT MOM TURN
+    [SerializeField]
+    private float chaseSpeed = 3.0f; //MAKE SURE THIS IS FASTER THAN THE TODDLER WALKING BUT SLOWER THAN SPRINTING
+    [SerializeField]
+    private float catchDistance = 1.1f;
+    [SerializeField]
+    private float chaseDuration = 10f; //SURVIVE THIS LONG WITHOUT GETTING CAUGHT AND SHE GIVES UP
+    [SerializeField]
+    private float calmDownTime = 2f; //after giving up she cant spot the tablet for this long
+    [SerializeField]
+    private float minCheckInTime = 20f; //HOW OFTEN SHE PEEKS IN ON THE KID, she goes to the chore spot closest to them
+    [SerializeField]
+    private float maxCheckInTime = 35f;
+    [SerializeField]
+    private float timeBetweenPathFinding = 0.2f;
+    [SerializeField]
+    private GameObject alertIcon; //the ! over her head, turned on when she spots you
 
+    public UnityEvent onToddlerSpotted = new UnityEvent();
     public UnityEvent onToddlerCaught = new UnityEvent();
     public MomStateChangedEvent onStateChanged = new MomStateChangedEvent();
 
     public static MomAI Instance { get; private set; }
 
     private NavMeshAgent agent;
-    private Animator animator;
     private Transform toddler;
     private Transform toddlerHead;
     private State currentState = State.Wandering;
@@ -59,6 +77,9 @@ public class MomAI : MonoBehaviour
     private float nextLookFlip = 0;
     private bool spotting = false;
     private float timeWhenSpotted = 0;
+    private float lastPathfind = 0;
+    private float nextCheckIn = 0;
+    private float timeWhenGaveUp = -100;
 
     public bool IsSpotting => spotting;
 
@@ -67,6 +88,7 @@ public class MomAI : MonoBehaviour
         Wandering, //walking to a random chore spot
         DoingChores, //standing at the spot, footsteps stop
         Investigating, //heard a blare, walks fast to it and looks around
+        Chasing, //saw the tablet, gasps then runs at the toddler
     }
 
     void Awake()
@@ -83,7 +105,7 @@ public class MomAI : MonoBehaviour
             Debug.LogError("MOM NEEDS A NAVMESH AGENT");
             return;
         }
-        animator = GetComponentInChildren<Animator>();
+        if (alertIcon != null) alertIcon.SetActive(false);
 
         GameObject toddlerObj = GameObject.FindWithTag("Player");
         if (toddlerObj != null)
@@ -99,6 +121,8 @@ public class MomAI : MonoBehaviour
 
         if (choreSpots.Count == 0)
             Debug.LogError("MOM HAS NO CHORE SPOTS");
+
+        nextCheckIn = Time.time + Random.Range(minCheckInTime, maxCheckInTime);
     }
 
     // Update is called once per frame
@@ -118,10 +142,12 @@ public class MomAI : MonoBehaviour
             case State.Investigating:
                 Investigating();
                 break;
+            case State.Chasing:
+                Chasing();
+                break;
         }
 
-        if (animator != null) animator.SetBool("IsWalking", IsMoving());
-        if (isGamePlaying()) checkForTablet();
+        if (isGamePlaying() && currentState != State.Chasing && !isCalmingDown()) checkForTablet();
     }
 
     /// <summary>
@@ -130,6 +156,7 @@ public class MomAI : MonoBehaviour
     public void HearNoise(Vector3 position)
     {
         if (!blaresAttractMom || agent == null || caught) return;
+        if (currentState == State.Chasing) return;
         if (Vector3.Distance(transform.position, position) > hearingRange) return;
 
         noisePosition = position;
@@ -203,6 +230,45 @@ public class MomAI : MonoBehaviour
         switchState(State.Wandering);
     }
 
+    private void Chasing()
+    {
+        if (JustEnteredState())
+        {
+            agent.ResetPath();
+            if (alertIcon != null) alertIcon.SetActive(true);
+        }
+
+        if (timeSinceLastState() < chaseWarning)
+        {
+            turnTowards(toddler.position - transform.position);
+            return;
+        }
+
+        if (timeSinceLastState() > chaseWarning + chaseDuration)
+        {
+            GiveUp();
+            return;
+        }
+
+        changeSpeed(chaseSpeed);
+        if (isPathfindTime()) goTo(toddler.position);
+
+        if (!isGamePlaying() || distanceFromToddler() > catchDistance) return;
+
+        caught = true;
+        agent.ResetPath();
+        Debug.Log("TABLET CONFISCATED");
+        onToddlerCaught.Invoke();
+    }
+
+    private void GiveUp()
+    {
+        if (alertIcon != null) alertIcon.SetActive(false);
+        timeWhenGaveUp = Time.time;
+        Debug.Log("MOM GAVE UP");
+        switchState(State.Wandering);
+    }
+
     //turns one way then the other at random times so the sweep isnt predictable
     private void LookAround()
     {
@@ -230,12 +296,10 @@ public class MomAI : MonoBehaviour
         }
         if (Time.time - timeWhenSpotted < spotGraceTime) return;
 
-        caught = true;
         spotting = false;
-        agent.isStopped = true;
-        if (animator != null) animator.SetBool("IsWalking", false);
-        Debug.Log("TABLET CONFISCATED");
-        onToddlerCaught.Invoke();
+        Debug.Log("MOM SAW THE TABLET");
+        switchState(State.Chasing);
+        onToddlerSpotted.Invoke();
     }
 
     private bool canSeeTablet()
@@ -261,6 +325,7 @@ public class MomAI : MonoBehaviour
     {
         if (choreSpots.Count == 0) return null;
         if (choreSpots.Count == 1) return choreSpots[0];
+        if (Time.time >= nextCheckIn && toddler != null) return CheckOnToddler();
 
         Transform spot = currentSpot;
         while (spot == currentSpot)
@@ -268,7 +333,49 @@ public class MomAI : MonoBehaviour
         return spot;
     }
 
+    //every so often she does the chore closest to the kid, so hiding in one room doesnt work forever
+    private Transform CheckOnToddler()
+    {
+        nextCheckIn = Time.time + Random.Range(minCheckInTime, maxCheckInTime);
+
+        Transform closest = null;
+        float closestDistance = Mathf.Infinity;
+        foreach (Transform spot in choreSpots)
+        {
+            if (spot == currentSpot) continue;
+            float distance = Vector3.Distance(spot.position, toddler.position);
+            if (distance >= closestDistance) continue;
+
+            closest = spot;
+            closestDistance = distance;
+        }
+        Debug.Log("MOM IS CHECKING ON THE KID");
+        return closest;
+    }
+
     //HELPERS
+    //right after a chase she leaves you alone for a bit so you dont get caught again straight away
+    private bool isCalmingDown()
+    {
+        return Time.time - timeWhenGaveUp < calmDownTime;
+    }
+
+    private bool isPathfindTime()
+    {
+        if (Time.time - lastPathfind < timeBetweenPathFinding && !JustEnteredState())
+            return false;
+
+        lastPathfind = Time.time;
+        return true;
+    }
+
+    private float distanceFromToddler()
+    {
+        Vector3 offset = toddler.position - transform.position;
+        offset.y = 0;
+        return offset.magnitude;
+    }
+
     private bool goTo(Vector3 position)
     {
         if (!NavMesh.SamplePosition(position, out NavMeshHit hit, 2f, NavMesh.AllAreas)) return false;

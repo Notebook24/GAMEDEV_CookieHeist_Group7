@@ -8,15 +8,21 @@ public class MomAudio : MonoBehaviour
     [SerializeField]
     private AudioSource choreSource;
     [SerializeField]
+    private AudioSource chaseMusic; //2D LOOPING SOURCE WITH THE CHASE TRACK
+    [SerializeField]
+    private AudioClip gaspClip;
+    [SerializeField]
     private List<AudioClip> choreClips = new List<AudioClip>(); //dish clinks etc, played while she stands at a chore spot
     [SerializeField]
-    private float wanderVolume = 0.7f;
+    private float wanderVolume = 1f;
     [SerializeField]
     private float wanderPitch = 1f;
     [SerializeField]
     private float investigateVolume = 1f; //LOUDER AND FASTER SO THE PLAYER KNOWS SHE HEARD THE BLARE
     [SerializeField]
     private float investigatePitch = 1.35f;
+    [SerializeField]
+    private float skipIntro = 1f; //seconds of the footstep clip that are too quiet to hear
     [SerializeField]
     private float minChoreGap = 1.5f;
     [SerializeField]
@@ -37,6 +43,18 @@ public class MomAudio : MonoBehaviour
             return;
         }
         footstep.loop = true;
+
+        ai.onStateChanged.AddListener((MomAI.State state) =>
+        {
+            if (state != MomAI.State.Chasing)
+            {
+                if (chaseMusic != null && chaseMusic.isPlaying) chaseMusic.Stop();
+                return;
+            }
+
+            if (choreSource != null && gaspClip != null) choreSource.PlayOneShot(gaspClip);
+            if (chaseMusic != null && !chaseMusic.isPlaying) chaseMusic.Play();
+        });
     }
 
     // Update is called once per frame
@@ -47,6 +65,7 @@ public class MomAudio : MonoBehaviour
         if (GameManager.Instance != null && !GameManager.Instance.IsPlaying)
         {
             if (footstep.isPlaying) footstep.Stop();
+            if (chaseMusic != null && chaseMusic.isPlaying) chaseMusic.Stop();
             return;
         }
 
@@ -57,9 +76,9 @@ public class MomAudio : MonoBehaviour
             return;
         }
 
-        if (!footstep.isPlaying) footstep.Play();
+        if (!footstep.isPlaying) resumeFootsteps();
 
-        if (ai.getCurrentState() == MomAI.State.Investigating)
+        if (ai.getCurrentState() == MomAI.State.Investigating || ai.getCurrentState() == MomAI.State.Chasing)
         {
             footstep.volume = investigateVolume;
             footstep.pitch = investigatePitch;
@@ -69,6 +88,19 @@ public class MomAudio : MonoBehaviour
             footstep.volume = wanderVolume;
             footstep.pitch = wanderPitch;
         }
+    }
+
+    //picks up where it paused, a fresh start skips ahead since the start of the clip is almost silent
+    private void resumeFootsteps()
+    {
+        if (footstep.time > 0)
+        {
+            footstep.UnPause();
+            return;
+        }
+
+        footstep.Play();
+        footstep.time = Random.Range(skipIntro, footstep.clip.length * 0.9f);
     }
 
     private void playChoreSounds()
