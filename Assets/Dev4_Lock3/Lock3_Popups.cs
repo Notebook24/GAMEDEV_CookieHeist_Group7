@@ -7,12 +7,18 @@ public class Lock3_Popups : MonoBehaviour
     public GameObject[] popupPanels; // 3 fake ad/distraction panels
     public float popupInterval = 2.2f;
 
-    private readonly int[] targetSequence = { 0, 1, 2, 3 }; // Red, Blue, Green, Yellow
+    [Header("Sequence Audio Cue")]
+    public AudioSource sfxSource;
+    public AudioClip correctStepClip;
+    public AudioClip incorrectStepClip;
+
+    private int[] targetSequence = { 0, 1, 2, 3 }; // Red, Blue, Green, Yellow
     private int currentStep = 0;
     private float spawnTimer = 0f;
 
     void OnEnable()
     {
+        ShuffleSequence();
         currentStep = 0;
         spawnTimer = 1.0f;
         UpdateProgress();
@@ -35,13 +41,13 @@ public class Lock3_Popups : MonoBehaviour
     // Wire buttons with IDs: 0=Red, 1=Blue, 2=Green, 3=Yellow
     public void OnColorButtonPressed(int colorIndex)
     {
-        if (currentStep >= targetSequence.Length) return; //to not have any errors when clicking the buttons if winning screen is not shown
+        if (currentStep >= targetSequence.Length) return;
 
         if (colorIndex == targetSequence[currentStep])
         {
+            PlayCorrectStepCue();
             currentStep++;
             UpdateProgress();
-            if (GameManager.Instance != null) GameManager.Instance.PlayClick();
 
             if (currentStep >= targetSequence.Length)
             {
@@ -50,6 +56,7 @@ public class Lock3_Popups : MonoBehaviour
         }
         else
         {
+            PlayIncorrectStepCue();
             currentStep = 0;
             UpdateProgress();
             if (GameManager.Instance != null) GameManager.Instance.PlayError();
@@ -60,6 +67,43 @@ public class Lock3_Popups : MonoBehaviour
     {
         popup.SetActive(false);
         if (GameManager.Instance != null) GameManager.Instance.PlayClick();
+    }
+
+    private void ShuffleSequence()
+    {
+        for (int i = targetSequence.Length - 1; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+            int temp = targetSequence[i];
+            targetSequence[i] = targetSequence[j];
+            targetSequence[j] = temp;
+        }
+    }
+
+    private void PlayCorrectStepCue()
+    {
+        if (sfxSource != null && correctStepClip != null)
+        {
+            sfxSource.pitch = 1f + (currentStep * 0.15f);
+            sfxSource.PlayOneShot(correctStepClip);
+        }
+        else if (GameManager.Instance != null)
+        {
+            GameManager.Instance.PlayClick();
+        }
+    }
+
+    public void PlayIncorrectStepCue()
+    {
+        if (sfxSource != null && incorrectStepClip != null)
+        {
+            sfxSource.pitch = 1f + (currentStep * 0.15f);
+            sfxSource.PlayOneShot(incorrectStepClip);
+        }
+        else if (GameManager.Instance != null)
+        {
+            GameManager.Instance.PlayClick();
+        }
     }
 
     private void SpawnRandomPopup()
