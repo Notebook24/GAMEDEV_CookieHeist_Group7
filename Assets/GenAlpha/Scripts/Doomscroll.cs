@@ -27,13 +27,19 @@ public class Doomscroll : MonoBehaviour, IBeginDragHandler, IDragHandler
     [SerializeField]
     private string[] boringTitles = { "how to fold towels (3 hrs)", "grandpa reviews soup", "TAX TIPS 2026", "a cat (seen it)", "quiet library ambience", "weather for tomorrow", "learn cursive!!" };
     [SerializeField]
+    private Sprite[] videoImages; //MAKE SURE THESE LINE UP WITH boringTitles, a title without a picture just gets a colour
+    [SerializeField]
     private string finalTitle = "PEAK CONTENT!!";
+    [SerializeField]
+    private Sprite finalImage;
     [SerializeField]
     private Color[] videoColors;
 
     private Canvas canvas;
     private int scrolls = 0;
     private bool done = false;
+    private int lastVideo = -1;
+    private Sprite blankSprite;
 
     //helpers
     private float dragged = 0;
@@ -50,6 +56,7 @@ public class Doomscroll : MonoBehaviour, IBeginDragHandler, IDragHandler
             Debug.LogError("DOOMSCROLL NEEDS A CARD, TEXTS AND A CANVAS");
             return;
         }
+        if (cardVideo != null) blankSprite = cardVideo.sprite;
         OnEnable();
     }
 
@@ -60,7 +67,7 @@ public class Doomscroll : MonoBehaviour, IBeginDragHandler, IDragHandler
         scrolls = 0;
         done = false;
         card.anchoredPosition = Vector2.zero;
-        showVideo(boringTitles[Random.Range(0, boringTitles.Length)]);
+        showVideo(pickVideo());
         updateCounter();
     }
 
@@ -117,11 +124,11 @@ public class Doomscroll : MonoBehaviour, IBeginDragHandler, IDragHandler
 
         if (scrolls < scrollsNeeded)
         {
-            showVideo(boringTitles[Random.Range(0, boringTitles.Length)]);
+            showVideo(pickVideo());
             return;
         }
 
-        showVideo(finalTitle);
+        setCard(finalTitle, finalImage);
         done = true;
         timeWhenDone = Time.time;
     }
@@ -133,11 +140,43 @@ public class Doomscroll : MonoBehaviour, IBeginDragHandler, IDragHandler
         if (GameManager.Instance != null) GameManager.Instance.CompleteCurrentLock();
     }
 
+    private void showVideo(int index)
+    {
+        setCard(boringTitles[index], index < videoImages.Length ? videoImages[index] : null);
+    }
+
     //HELPERS
-    private void showVideo(string title)
+    //never the same video twice in a row
+    private int pickVideo()
+    {
+        int index = Random.Range(0, boringTitles.Length);
+        if (boringTitles.Length > 1)
+        {
+            while (index == lastVideo)
+                index = Random.Range(0, boringTitles.Length);
+        }
+        lastVideo = index;
+        return index;
+    }
+
+    //no picture just shows a coloured block
+    private void setCard(string title, Sprite image)
     {
         cardText.text = title;
-        if (cardVideo != null && videoColors.Length > 0) cardVideo.color = videoColors[Random.Range(0, videoColors.Length)];
+        if (cardVideo == null) return;
+
+        if (image == null)
+        {
+            cardVideo.sprite = blankSprite;
+            cardVideo.type = Image.Type.Sliced;
+            if (videoColors.Length > 0) cardVideo.color = videoColors[Random.Range(0, videoColors.Length)];
+            return;
+        }
+
+        cardVideo.sprite = image;
+        cardVideo.type = Image.Type.Simple;
+        cardVideo.preserveAspect = true; //portrait screenshots dont get squashed
+        cardVideo.color = Color.white;
     }
 
     private void updateCounter()
