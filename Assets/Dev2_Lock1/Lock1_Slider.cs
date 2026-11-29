@@ -10,13 +10,13 @@ public class Lock1_Slider : MonoBehaviour
     [SerializeField]
     private TMP_Text statusText;
     [SerializeField]
-    private float maxSlideSpeed = 0.9f; //SLIDER VALUE PER SECOND, ANY FASTER SNAPS THE GATE SHUT
+    private float maxSlideSpeed = 1.2f; //SLIDER VALUE PER SECOND, ANY FASTER SNAPS THE GATE SHUT
     [SerializeField]
     private float speedSmoothing = 10f; //lower = more forgiving of shaky hands
     [SerializeField]
     private float unlockValue = 0.98f;
     [SerializeField]
-    private float bobAmplitude = 45f;
+    private float bobAmplitude = 35f;
     [SerializeField]
     private float bobFrequency = 2.5f;
     [SerializeField]
@@ -24,7 +24,7 @@ public class Lock1_Slider : MonoBehaviour
     [SerializeField]
     private float gripMargin = 30f; //how far the cursor can drift from the middle of the slider while dragging, MAKE SURE THIS IS SMALLER THAN BOB AMPLITUDE
     [SerializeField]
-    private float gripGraceTime = 0.3f; //how long the cursor can be off before the grip is lost, so tiny slips dont count
+    private float gripGraceTime = 1f; //how long the cursor can be off before the grip is lost, so tiny slips dont count
     [SerializeField]
     private float snapCooldown = 1f; //KEEP ABOVE 0 OR THE BUZZER SPAMS WHILE THE MOUSE IS HELD
 
