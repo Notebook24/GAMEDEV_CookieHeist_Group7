@@ -15,7 +15,7 @@
 
 ## Description
 
-Roam around your apartment with a tablet in hand, juggling rapid-fire digital distractions while keeping watch for Mom. Because Gen Alpha attention spans drop fast, you have to keep playing mini-games and doomscrolling to stave off boredom—all while managing your stamina, checking your surroundings, and putting the screen away before she catches you.
+Roam around your apartment with a tablet in hand, juggling rapid-fire digital distractions while keeping watch for Mom. Because Gen Alpha attention spans drop fast, you have to keep playing mini-games and doomscrolling to stave off boredom while checking your surroundings, and putting the screen away before she catches you.
 
 ## Controls
 
