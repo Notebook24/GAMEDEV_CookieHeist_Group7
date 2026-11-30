@@ -11,7 +11,7 @@
 | Joramm Dela Torre | Mini Games, README Content |
 | Alain Zuriel Marcos | GitHub Repository Creation, Mini Games, Technical Presentation |
 | Nykko Vanguardia | Player Controller, Survival Mechanics, Mini Games, Level Engineering  |
-| VL "Kei" Saguin | Core State & Architecture |
+| VL "Kei" Saguin | Core State & Architecture, SFX |
 
 ## Description
 
